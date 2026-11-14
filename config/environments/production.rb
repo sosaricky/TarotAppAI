@@ -46,8 +46,9 @@ Rails.application.configure do
   # Assume requests are sent via a reverse proxy that terminates SSL.
   # config.assume_ssl = true
 
-  # Enforce HTTPS with secure cookies and HSTS.
-  config.force_ssl = true
+  # Enforce HTTPS with secure cookies and HSTS. Disable it with FORCE_SSL=false
+  # to run the production image locally over plain HTTP.
+  config.force_ssl = ENV.fetch("FORCE_SSL", "true") == "true"
 
   # Skip HTTP-to-HTTPS redirect for health check endpoint.
   # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
@@ -63,9 +64,14 @@ Rails.application.configure do
   # Set log level. "info" is typical for production.
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
-  # Use a shared Redis cache store so Rack::Attack throttling counters are
-  # consistent across multiple processes/instances.
-  config.cache_store = :redis_cache_store, { url: ENV.fetch("REDIS_URL") { "redis://localhost:6379/0" } }
+  # Use a shared Redis cache store when REDIS_URL is available so Rack::Attack
+  # throttling counters are consistent across processes/instances. Fall back to
+  # memory for single-machine deployments without a Redis add-on.
+  if ENV["REDIS_URL"].present?
+    config.cache_store = :redis_cache_store, { url: ENV["REDIS_URL"] }
+  else
+    config.cache_store = :memory_store
+  end
 
   # Use a real queuing backend for Active Job.
   # config.active_job.queue_adapter = :resque
